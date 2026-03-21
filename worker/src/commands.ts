@@ -34,7 +34,7 @@ export function handleCommand(cmd: string): CommandResult {
 
     case 'who':
       return {
-        output: `I'm pears, aka pricklypears.<p />Sabreur, <a target="_blank" href="https://narski.neocities.org/">rogue dev</a>, Walmart Plus subscriber.<p />`
+        output: `I'm pears, aka pricklypears.<p />Sabreur, <a target="_blank" href="https://narski.neocities.org/">rogue dev</a>, Walmart Plus subscriber.<p /><ul><li><a target="_blank" href="https://lichess.org/@/pricklypears">Lichess</a></li><li>pricklypears on PokeMMO</li><li><a target="_blank" href="https://bookwyrm.social/user/pricklypears">BookWyrm</a></li></ul>`
       };
 
     case 'cat': {
