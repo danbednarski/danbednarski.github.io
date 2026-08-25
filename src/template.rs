@@ -6,7 +6,7 @@ fn head(title: &str) -> Markup {
             meta charset="utf-8";
             meta name="viewport" content="width=device-width, initial-scale=1";
             title { (title) }
-            meta name="description" content="pears' terminal. Pure HTML+CSS, no JavaScript.";
+            meta name="description" content="pears' terminal. HTML+CSS, and one small script for the room.";
             // inline so there is no /favicon.ico asset (and no route) to serve
             link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14'>🌵</text></svg>";
             link rel="preconnect" href="https://fonts.googleapis.com";
@@ -41,15 +41,46 @@ pub fn typewriter(raw: &str) -> Markup {
     }
 }
 
+/// The office scene. Every sprite frame is its own <img>, so all frames load
+/// with the page and switching frames is a class flip - no network requests
+/// while walking. room.js reads the element rects for collision, so this DOM
+/// stays the single source of truth for the layout.
+fn scene() -> Markup {
+    const DIRS: [&str; 4] = ["down", "up", "left", "right"];
+    html! {
+        div.room {
+            div.wall { div.window { div.cloud {} div.volcano { div.lava {} } div.sparks {} } }
+            div.floor {}
+            div.shelf {}
+            div.chess {}
+            img.desk src="/room/desk.png" alt="desk with a computer";
+            div.mimikyu role="img" aria-label="Mimikyu" {
+                @for d in DIRS {
+                    img data-f=(d) class=@if d == "down" { "on" } src=(format!("/room/companion_{d}.png")) alt="";
+                }
+            }
+            div.player role="img" aria-label="pears" {
+                @for d in DIRS { @for f in ["still", "step"] {
+                    @let n = format!("{d}_{f}");
+                    img data-f=(n) class=@if n == "down_still" { "on" } src=(format!("/room/{n}.png")) alt="";
+                } }
+            }
+        }
+    }
+}
+
 pub fn render(output: Markup, focus_cmd: bool) -> String {
     let page = html! {
         (DOCTYPE)
         html lang="en" {
             (head("pricklypears"))
             body {
+                // CSS-only modal switch: the sigil is the label, so the room
+                // opens with zero script involvement. room.js only runs the game.
+                input #room-toggle type="checkbox";
                 div.page {
                     header.header {
-                        a #sigil href="/room" aria-label="pears' sigil: open the room" {
+                        label #sigil for="room-toggle" aria-label="pears' sigil: open the room" {
                             video width="270" muted autoplay loop playsinline {
                                 source src="/sigil.webm" type="video/webm";
                             }
@@ -77,16 +108,23 @@ pub fn render(output: Markup, focus_cmd: bool) -> String {
                         (output)
                     }
                 }
+                div #roomframe {
+                    label.backdrop for="room-toggle" aria-label="close the room" {}
+                    div.roommodal {
+                        label.room-x for="room-toggle" { "[x]" }
+                        (scene())
+                        p.roomnote { "arrow keys to walk. mimikyu follows. esc closes." }
+                    }
+                }
+                script src="/room/room.js" defer {}
             }
         }
     };
     page.into_string()
 }
 
-/// Pears' office, top-down. The furniture is laid out in CSS; room.js reads the
-/// element rects for collision, so the DOM stays the single source of truth for
-/// the layout. This is the one page served with `script-src 'self'` - every
-/// other page keeps `script-src 'none'`.
+/// Standalone /room, for `cd room` in the terminal. Same scene, same script;
+/// the game starts immediately here since there is no modal to open.
 pub fn room() -> String {
     let page = html! {
         (DOCTYPE)
@@ -94,17 +132,7 @@ pub fn room() -> String {
             (head("pears' room"))
             body {
                 div.page {
-                    div.room {
-                        div.wall {
-                            div.window { div.volcano {} }
-                        }
-                        div.floor {}
-                        div.shelf {}
-                        div.chess {}
-                        img.desk src="/room/desk.png" alt="desk with a computer";
-                        img.mimikyu src="/room/companion_down.png" alt="Mimikyu";
-                        img.player src="/room/down_still.png" alt="pears";
-                    }
+                    (scene())
                     p.roomnote {
                         "arrow keys to walk. mimikyu follows."
                         br;

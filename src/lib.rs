@@ -118,10 +118,12 @@ fn handle_command(raw: &str) -> (Markup, bool) {
     }
 }
 
-/// 'unsafe-inline' for styles is required by the inline `style=` attributes in
-/// the typewriter markup. frame-ancestors keeps the passphrase form out of an
-/// iframe; no-referrer keeps typed commands out of Google Fonts' logs.
-const CSP: &str = "default-src 'self'; script-src 'none'; object-src 'none'; base-uri 'none'; \
+/// script-src 'self' admits exactly one script, /room/room.js (the room game,
+/// now a modal on every page); inline script stays blocked. 'unsafe-inline'
+/// for styles is required by the inline `style=` attributes in the typewriter
+/// markup. frame-ancestors keeps the passphrase form out of an iframe;
+/// no-referrer keeps typed commands out of Google Fonts' logs.
+const CSP: &str = "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; \
                    frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; \
                    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
                    font-src https://fonts.gstatic.com";
@@ -220,15 +222,10 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         return handle_decrypt(req, &env).await;
     }
 
-    // The room is the ONE page allowed to run a script (room.js: walking and
-    // Mimikyu following); everything else keeps script-src 'none'.
+    // Standalone room page, for `cd room`; the sigil opens the same scene as
+    // a modal on the homepage.
     if path == "/room" {
-        let mut resp = html_response(template::room())?;
-        resp.headers_mut().set(
-            "Content-Security-Policy",
-            &CSP.replace("script-src 'none'", "script-src 'self'"),
-        )?;
-        return Ok(resp);
+        return html_response(template::room());
     }
 
     // The prompt submits to /run (see template::render). Cloudflare matches route

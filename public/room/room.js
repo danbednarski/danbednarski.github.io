@@ -1,11 +1,12 @@
-// Walking + Mimikyu following. The furniture layout is read from the DOM
-// (offset rects), so the CSS stays the single source of truth for where
-// things are; there is no second copy of the room in here.
-// Runs on window load, not DOMContentLoaded: sprite heights are auto, so the
-// dimensions captured below are 0 until the images have actually loaded.
+// Walking + Mimikyu following. Every sprite frame is already an <img> in the
+// page (loaded once, with the page), so animation is a class flip - zero
+// network requests while walking. The furniture layout is read from the DOM
+// (offset rects): the CSS stays the single source of truth for where things
+// are; there is no second copy of the room in here.
 addEventListener('load', () => {
   const $ = (s) => document.querySelector(s);
   const room = $('.room'), player = $('.player'), mimi = $('.mimikyu');
+  const toggle = document.getElementById('room-toggle');   // absent on /room
   if (!room || !player || !mimi) return;
 
   const DIRS = {
@@ -16,19 +17,16 @@ addEventListener('load', () => {
   const STEP_EVERY = 0.16;  // seconds per walk-cycle frame flip
   const LAG = 14;           // moving frames mimikyu trails behind
 
-  // preload the walk frames so the first step does not flicker
-  for (const d of ['up', 'down', 'left', 'right'])
-    for (const f of ['still', 'step']) { const i = new Image(); i.src = `/room/${d}_${f}.png`; }
+  const setFrame = (wrap, name) => {
+    if (wrap._f === name) return;
+    wrap._f = name;
+    for (const img of wrap.children) img.classList.toggle('on', img.dataset.f === name);
+  };
 
-  const box = (el) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
-  const obstacles = ['.desk', '.shelf', '.chess'].map((s) => box($(s)));
-  const floor = box($('.floor'));
-
-  let px = player.offsetLeft, py = player.offsetTop;
-  let mx = mimi.offsetLeft, my = mimi.offsetTop;
-  const pw = player.offsetWidth, ph = player.offsetHeight;
-  const mw = mimi.offsetWidth, mh = mimi.offsetHeight;
-  let facing = 'down', stepT = 0, stepFrame = false, goal = null;
+  // Everything measured from the live layout, so it must run while the room is
+  // visible: a display:none modal has no rects. Hence start-on-first-open.
+  let px, py, mx, my, pw, ph, mw, mh, obstacles, floor;
+  let facing = 'down', stepT = 0, stepFrame = false, goal = null, started = false;
   const keys = {}, trail = [];
 
   // collide with the feet, not the whole sprite, so heads overlap furniture
@@ -42,10 +40,14 @@ addEventListener('load', () => {
     return obstacles.some((o) => hits(f, o));
   };
 
-  addEventListener('keydown', (e) => { if (DIRS[e.key]) { keys[e.key] = true; e.preventDefault(); } });
+  addEventListener('keydown', (e) => {
+    if (toggle && e.key === 'Escape') { toggle.checked = false; return; }
+    if (toggle && !toggle.checked) return;   // room closed: leave the keys to the terminal
+    if (DIRS[e.key]) { keys[e.key] = true; e.preventDefault(); }
+  });
   addEventListener('keyup', (e) => { if (DIRS[e.key]) keys[e.key] = false; });
 
-  let last = performance.now();
+  let last;
   function tick(now) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
@@ -77,18 +79,35 @@ addEventListener('load', () => {
       const dist = Math.hypot(gx, gy);
       const mstep = SPEED * 1.25 * dt;
       if (dist > 0.5) {
-        mimi.src = Math.abs(gx) > Math.abs(gy)
-          ? `/room/companion_${gx < 0 ? 'left' : 'right'}.png`
-          : `/room/companion_${gy < 0 ? 'up' : 'down'}.png`;
+        setFrame(mimi, Math.abs(gx) > Math.abs(gy) ? (gx < 0 ? 'left' : 'right') : (gy < 0 ? 'up' : 'down'));
       }
       if (dist <= mstep) { [mx, my] = goal; goal = null; }
       else { mx += (gx / dist) * mstep; my += (gy / dist) * mstep; }
     }
+    mimi.classList.toggle('moving', !!goal);
 
-    player.src = `/room/${facing}_${moving && stepFrame ? 'step' : 'still'}.png`;
+    setFrame(player, `${facing}_${moving && stepFrame ? 'step' : 'still'}`);
     player.style.left = px + 'px'; player.style.top = py + 'px';
     mimi.style.left = mx + 'px'; mimi.style.top = my + 'px';
     requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+
+  const start = () => {
+    if (started) return;
+    started = true;
+    requestAnimationFrame(() => {   // one frame so the just-opened modal has layout
+      const box = (el) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+      obstacles = ['.desk', '.shelf', '.chess'].map((s) => box($(s)));
+      floor = box($('.floor'));
+      px = player.offsetLeft; py = player.offsetTop;
+      mx = mimi.offsetLeft; my = mimi.offsetTop;
+      pw = player.offsetWidth; ph = player.offsetHeight;
+      mw = mimi.offsetWidth; mh = mimi.offsetHeight;
+      last = performance.now();
+      requestAnimationFrame(tick);
+    });
+  };
+
+  if (toggle) toggle.addEventListener('change', () => { if (toggle.checked) start(); });
+  else start();
 });

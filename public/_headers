@@ -1,0 +1,9 @@
+# The sprites and the sigil never change in place (replacements get new names),
+# so let browsers keep them without even revalidating. Without this the assets
+# default to max-age=0 must-revalidate and every sprite-frame <img> costs a
+# conditional request.
+/room/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/sigil.webm
+  Cache-Control: public, max-age=31536000, immutable
