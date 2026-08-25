@@ -62,8 +62,11 @@ hr { width: 100%; max-width: 500px; margin: 10px auto 40px auto; }
     border: 5px solid #5d4a3a;
     background: repeating-conic-gradient(#f0e3c8 0 25%, #4e3826 0 50%) 0 0 / 20px 20px;
 }
-.player { left: 206px; top: 236px; width: 62px; }
-.mimikyu { left: 152px; top: 268px; width: 52px; }
+/* fixed boxes with bottom-anchored contain: the walk frames have different
+   natural sizes, so an auto height would change as the sprite turns and the
+   feet (the collision anchor) would shift */
+.player { left: 206px; top: 236px; width: 62px; height: 70px; object-fit: contain; object-position: center bottom; }
+.mimikyu { left: 152px; top: 268px; width: 52px; height: 54px; object-fit: contain; object-position: center bottom; }
 .roomnote { margin-top: 16px; font-size: 13px; color: #777; line-height: 1.8; }
 /* the room is a fixed pixel stage; shrink the whole thing on narrow screens
    rather than reflowing it (zoom reflows layout, transform would leave a gap) */

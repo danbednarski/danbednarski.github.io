@@ -83,10 +83,10 @@ pub fn render(output: Markup, focus_cmd: bool) -> String {
     page.into_string()
 }
 
-/// Pears' office, top-down. Static: the furniture and both sprites are laid out
-/// in CSS, so the page works with `script-src 'none'`. Walking around is the
-/// next step and is the only thing that needs a script; the DOM here is the
-/// layout data it will read (element rects), so there is nothing to keep in sync.
+/// Pears' office, top-down. The furniture is laid out in CSS; room.js reads the
+/// element rects for collision, so the DOM stays the single source of truth for
+/// the layout. This is the one page served with `script-src 'self'` - every
+/// other page keeps `script-src 'none'`.
 pub fn room() -> String {
     let page = html! {
         (DOCTYPE)
@@ -106,11 +106,12 @@ pub fn room() -> String {
                         img.player src="/room/down_still.png" alt="pears";
                     }
                     p.roomnote {
-                        "you cannot walk yet."
+                        "arrow keys to walk. mimikyu follows."
                         br;
                         a href="/" { "cd .." }
                     }
                 }
+                script src="/room/room.js" defer {}
             }
         }
     };

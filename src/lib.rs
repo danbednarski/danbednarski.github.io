@@ -220,9 +220,15 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
         return handle_decrypt(req, &env).await;
     }
 
-    // The room is static HTML+CSS for now, so script-src 'none' still holds.
+    // The room is the ONE page allowed to run a script (room.js: walking and
+    // Mimikyu following); everything else keeps script-src 'none'.
     if path == "/room" {
-        return html_response(template::room());
+        let mut resp = html_response(template::room())?;
+        resp.headers_mut().set(
+            "Content-Security-Policy",
+            &CSP.replace("script-src 'none'", "script-src 'self'"),
+        )?;
+        return Ok(resp);
     }
 
     // The prompt submits to /run (see template::render). Cloudflare matches route
