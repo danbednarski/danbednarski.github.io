@@ -8,39 +8,63 @@ a { color: #000; text-decoration: underline dashed 2px; text-underline-offset: 4
 #sigil { overflow: hidden; height: 260px; text-decoration: none; }
 #sigil video { margin-bottom: -10px; pointer-events: none; }
 #quote { font: 16px/1.6 'Playfair', Georgia, serif; color: #333; }
-hr { width: 500px; margin: 10px auto 40px auto; }
+hr { width: 100%; max-width: 500px; margin: 10px auto 40px auto; }
 
 /* terminal */
 #terminal { overflow-y: auto; max-height: 400px; max-width: 500px; margin: 0 auto; text-align: left; }
 .welcome { margin-bottom: 1em; }
 .output { margin-top: 0.25em; line-height: 1.6; }
+.journal { font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cipher {
+    font-family: 'JetBrains Mono', monospace;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
 .typewriter span { display: block; overflow: hidden; white-space: nowrap; max-width: 0; animation: type calc(var(--c) * 28ms) steps(var(--c)) var(--d) forwards; }
 @keyframes type { to { max-width: 100%; } }
 .prompt { display: flex; align-items: center; margin-top: 0.5em; }
 .prompt label { white-space: nowrap; flex-shrink: 0; }
 .prompt input { flex: 1; border: 0; outline: 0; font: inherit; color: inherit; background: transparent; }
+.prompt input:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
-/* guestbook */
-#gb { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; }
-.gb-open #gb { display: flex; }
-.gb { background: #eef2ff; width: 90%; max-width: 550px; min-height: 80vh; max-height: 80vh; overflow-y: auto; border: 1px solid #b7c5e4; position: relative; font: 13px 'Inter', sans-serif; color: #000; }
-.gb h1 { text-align: center; padding: 10px; border-bottom: 1px solid #b7c5e4; font-size: 28px; color: #800000; letter-spacing: -1px; }
-.gb-x { position: absolute; top: 8px; right: 12px; z-index: 1001; color: red; font: bold 18px/1 sans-serif; text-decoration: none; }
-.gb-x:hover { color: #c00; }
-.gb-body { padding: 10px; }
-.gb-pin { background: #d6daf0; border: 1px solid #b7c5e4; padding: 8px; margin-bottom: 10px; }
-.admin { color: #800080; font-weight: bold; }
-.trip { color: #228854; }
-.gb-form { padding: 10px 10px 0; margin-bottom: 10px; }
-.gb-form table { margin: 0 auto; }
-.gb-form td { padding: 2px 4px; }
-.gb-form td:first-child { font-weight: bold; text-align: right; }
-.gb-form input[type="text"] { width: 300px; padding: 2px 4px; font-size: 13px; border: 1px solid #aaa; }
-.gb-form textarea { width: 300px; height: 80px; padding: 2px 4px; font: 13px/1.4 inherit; border: 1px solid #aaa; resize: vertical; }
-.gb-form input[type="submit"] { padding: 2px 12px; font-size: 13px; cursor: pointer; }
-.post { background: #d6daf0; border: 1px solid #b7c5e4; padding: 4px 6px; margin-bottom: 4px; }
-.post-name { color: #117743; font-weight: bold; }
-.post-date { color: #666; margin-left: 8px; font-size: 12px; }
-.post-id { color: #800000; margin-left: 8px; font-size: 12px; }
-.post-body { padding-top: 4px; white-space: pre-wrap; word-break: break-word; }
-.gb-empty { text-align: center; color: #666; padding: 20px; font-style: italic; }
+/* room -- pears' office, top down. Everything is CSS except the sprites and the
+   desk, which are the pixel art recovered from the old Pokeroom. */
+.room {
+    position: relative;
+    width: 480px; height: 400px;
+    margin: 30px auto 0;
+    border: 6px solid #2b2b2b;
+    overflow: hidden;
+    background: #caa77d;
+}
+.room img { position: absolute; image-rendering: pixelated; }
+.wall { position: absolute; top: 0; left: 0; right: 0; height: 128px; background: #8fa4b8; border-bottom: 6px solid #6b7d8f; }
+.floor { position: absolute; top: 134px; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(90deg, #caa77d 0 30px, #c09f74 30px 32px); }
+/* window on the back wall, looking at the volcano */
+.window { position: absolute; left: 180px; top: 20px; width: 120px; height: 76px; border: 5px solid #5d4a3a; background: linear-gradient(#8fc7e8 0 58%, #e8d9b0 58%); overflow: hidden; }
+.volcano { position: absolute; bottom: 0; left: 50%; margin-left: -52px; width: 104px; height: 46px; background: linear-gradient(#6b544a, #40332d); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+/* the glow lives on .window, not .volcano: clip-path clips pseudo-elements too,
+   so an ember on the cone itself gets cut off at the tip */
+.window::after { content: ""; position: absolute; left: 50%; top: 15px; margin-left: -8px; width: 16px; height: 10px; border-radius: 50%; background: #ff7a3c; box-shadow: 0 0 10px 4px rgba(255,122,60,.75); }
+.desk { left: 194px; top: 92px; width: 92px; }
+/* bookshelf against the right wall: shelf boards over book spines */
+.shelf {
+    position: absolute; right: 14px; top: 150px; width: 58px; height: 176px;
+    border: 4px solid #4e3826;
+    background:
+        repeating-linear-gradient(180deg, transparent 0 40px, #4e3826 40px 46px),
+        repeating-linear-gradient(90deg, #b23b3b 0 8px, #d9a441 8px 14px, #3f7d5a 14px 21px, #4a6ea8 21px 27px, #8a5ba8 27px 34px, #b2703b 34px 40px);
+}
+/* chess set on the left */
+.chess {
+    position: absolute; left: 18px; top: 212px; width: 78px; height: 78px;
+    border: 5px solid #5d4a3a;
+    background: repeating-conic-gradient(#f0e3c8 0 25%, #4e3826 0 50%) 0 0 / 20px 20px;
+}
+.player { left: 206px; top: 236px; width: 62px; }
+.mimikyu { left: 152px; top: 268px; width: 52px; }
+.roomnote { margin-top: 16px; font-size: 13px; color: #777; line-height: 1.8; }
+/* the room is a fixed pixel stage; shrink the whole thing on narrow screens
+   rather than reflowing it (zoom reflows layout, transform would leave a gap) */
+@media (max-width: 520px) { .room { zoom: 0.7; } }

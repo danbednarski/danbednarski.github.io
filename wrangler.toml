@@ -2,14 +2,41 @@ name = "p"
 main = "build/worker/shim.mjs"
 compatibility_date = "2024-01-01"
 
+# The terminal is the homepage of 112358132134.xyz. Routes are listed
+# explicitly rather than as a wildcard: /books* and /stream* belong to the
+# books-112358132134 worker, and the HLS playlist and segments under /stream/
+# must stay UNMATCHED so they go straight to MediaMTX over the tunnel.
+# p.ricklypears.workers.dev stays live and 301s to the apex (see src/lib.rs).
+routes = [
+  { pattern = "112358132134.xyz/", zone_name = "112358132134.xyz" },
+  # The prompt submits to /run?cmd=... . Route patterns are matched against the
+  # whole URL, query string included, and may not contain "?", so a wildcard on
+  # this private prefix is what makes commands reach the worker at all.
+  { pattern = "112358132134.xyz/run*", zone_name = "112358132134.xyz" },
+  # /room is the page; /room/*.png are its sprites, served from ./public/room.
+  # One wildcard covers both. Same caveat as /stream: anything put under /room/
+  # later that must BYPASS Workers (a live feed, an .m3u8) would be swallowed
+  # by this pattern, so give it its own exact route if that ever happens.
+  { pattern = "112358132134.xyz/room*", zone_name = "112358132134.xyz" },
+  { pattern = "112358132134.xyz/decrypt", zone_name = "112358132134.xyz" },
+  { pattern = "112358132134.xyz/journal", zone_name = "112358132134.xyz" },
+  { pattern = "112358132134.xyz/style.css", zone_name = "112358132134.xyz" },
+  { pattern = "112358132134.xyz/sigil.webm", zone_name = "112358132134.xyz" },
+]
+
 [build]
-command = "cargo install worker-build 2>/dev/null; worker-build --release"
+command = "cargo install worker-build --version '^0.7' --locked 2>/dev/null; worker-build --release"
 
 [assets]
 directory = "./public"
 html_handling = "none"
 not_found_handling = "none"
 
+# Namespace in Dan.j.bednarski@gmail.com's account (dc12a09d...), which owns the
+# 112358132134.xyz zone. Since the guestbook was removed it holds one key,
+# journal.enc, re-uploaded every 120s by the com.pears.journal-upload launchd
+# job. (The stale "posts" key from the guestbook is still in there; archive it
+# before deleting, it has visitor IPs in it.)
 [[kv_namespaces]]
-binding = "GUESTBOOK"
-id = "f3812ac28376449694b980dde594991f"
+binding = "JOURNAL"
+id = "0755a28901f9454893133437a147b02e"

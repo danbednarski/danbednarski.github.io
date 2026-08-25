@@ -8,11 +8,17 @@ crate-type = ["cdylib"]
 
 [dependencies]
 worker = "0.7"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 maud = "0.26"
-chrono = "0.4"
+base64 = "0.22"
+# default features only: just `decrypt`, no RNG -> wasm-clean
+journalcrypto = { path = "crypto" }
 
 [profile.release]
 opt-level = "s"
 lto = true
+
+# `journalcrypt` is a native macOS bin; it is NOT a dependency of the cdylib lib,
+# so `worker-build` never compiles it for wasm. `crypto` IS a lib dep and is
+# wasm-clean (decrypt only). Build the bin with: cargo build -p journalcrypt --release
+[workspace]
+members = ["crypto", "tools/journalcrypt"]
