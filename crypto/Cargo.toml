@@ -1,0 +1,18 @@
+[package]
+name = "journalcrypto"
+version = "0.1.0"
+edition = "2021"
+
+# Shared crypto used on BOTH sides:
+#  - the worker (wasm) only calls `decrypt` -> no RNG, no getrandom pulled in.
+#  - the macOS `journalcrypt` bin enables `encrypt` -> rand_core/OsRng for salt+nonce.
+# Because both sides compile the same code, the on-disk format cannot drift.
+
+[dependencies]
+aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"] }
+argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
+rand_core = { version = "0.6", optional = true, features = ["getrandom"] }
+
+[features]
+default = []
+encrypt = ["dep:rand_core"]

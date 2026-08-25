@@ -1,0 +1,12 @@
+[package]
+name = "journalcrypt"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "journalcrypt"
+path = "src/main.rs"
+
+[dependencies]
+journalcrypto = { path = "../../crypto", features = ["encrypt"] }
+base64 = "0.22"

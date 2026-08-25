@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent: run the journal watcher.
+  Install:
+    cp scripts/com.pears.journal-upload.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.pears.journal-upload.plist
+  Edit the two paths below if your repo lives elsewhere.
+
+  It fires two ways:
+    - StartInterval: every 120s (a safety net poll).
+    - WatchPaths: immediately when Day One writes to the journal folder.
+  The script's content-hash check makes redundant triggers cheap no-ops.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.pears.journal-upload</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/danielbednarski/Docs/Code/darighost.github.io/scripts/upload-journal.sh</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>WORKER_URL</key>
+        <string>https://112358132134.xyz</string>
+    </dict>
+
+    <key>StartInterval</key>
+    <integer>120</integer>
+
+    <key>WatchPaths</key>
+    <array>
+        <string>/Users/danielbednarski/Library/Group Containers/5U8NS4GX82.dayoneapp2/Data/Documents</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/danielbednarski/.cache/journal-upload/stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/danielbednarski/.cache/journal-upload/stderr.log</string>
+</dict>
+</plist>

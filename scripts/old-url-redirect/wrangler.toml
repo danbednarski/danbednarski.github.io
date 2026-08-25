@@ -1,0 +1,6 @@
+# Overwrites the `p` worker in the OTHER Cloudflare account so that
+# p.ricklypears.workers.dev 301s to https://112358132134.xyz/. See index.js.
+name = "p"
+main = "index.js"
+compatibility_date = "2026-08-01"
+workers_dev = true
