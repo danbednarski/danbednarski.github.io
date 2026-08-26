@@ -6,12 +6,18 @@ fn head(title: &str) -> Markup {
             meta charset="utf-8";
             meta name="viewport" content="width=device-width, initial-scale=1";
             title { (title) }
-            meta name="description" content="pears' terminal. HTML+CSS, and one small script for the room.";
+            meta name="description" content="pears' terminal. HTML+CSS first; two small scripts sweeten the prompt and the room.";
             // inline so there is no /favicon.ico asset (and no route) to serve
             link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14'>🌵</text></svg>";
-            link rel="preconnect" href="https://fonts.googleapis.com";
-            link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="";
-            link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Playfair:ital@1&display=swap" rel="stylesheet";
+            // Both faces are self-hosted (see the @font-face block in style.css),
+            // so there is no preconnect to a font CDN and no request chain
+            // through it. Preloading skips the HTML -> style.css -> woff2 hop;
+            // font fetches are CORS-mode, so crossorigin is required for the
+            // preload to match even though these are same-origin.
+            link rel="preload" as="font" type="font/woff2" crossorigin=""
+                 href="/fonts/jetbrains-mono-var-latin-v1.woff2";
+            link rel="preload" as="font" type="font/woff2" crossorigin=""
+                 href="/fonts/playfair-italic-ascii-v1.woff2";
             link rel="stylesheet" href="/style.css";
         }
     }
@@ -45,14 +51,43 @@ pub fn typewriter(raw: &str) -> Markup {
 /// with the page and switching frames is a class flip - no network requests
 /// while walking. room.js reads the element rects for collision, so this DOM
 /// stays the single source of truth for the layout.
+///
+/// The lava is inline SVG rather than CSS strips because the streams need real
+/// curves. Each stream is one path drawn by `stroke-dashoffset` (normalised by
+/// `pathLength="100"` so the timing is length-independent) plus two circles
+/// riding the same curve via `offset-path`: the bright widening toe and a
+/// twinkle. The `d` attributes here are variant 1; style.css holds variants 2
+/// and 3, which room.js picks between per load.
 fn scene() -> Markup {
     const DIRS: [&str; 4] = ["down", "up", "left", "right"];
+    const FLOWS: [(&str, &str); 3] = [
+        ("f1", "M59 8C62 17 56 23 60 32 65 43 62 51 66 58 67 60 66 61 67 62"),
+        ("f2", "M56 8C51 15 54 22 48 29 43 37 42 45 38 52 36 57 35 60 34 62"),
+        ("f3", "M63 8C68 14 65 21 71 28 75 34 74 39 75 45"),
+    ];
     html! {
         div.room {
-            div.wall { div.window { div.cloud {} div.volcano { div.lava {} } div.sparks {} } }
+            div.wall {
+                div.window {
+                    div.cloud {}
+                    div.volcano {
+                        svg.lavaflow viewBox="0 0 122 70" preserveAspectRatio="none" aria-hidden="true" {
+                            @for (cls, d) in FLOWS {
+                                g class=(cls) {
+                                    path.trail pathLength="100" d=(d) {}
+                                    circle.toe cx="0" cy="0" r="2" {}
+                                    circle.twinkle cx="0" cy="0" r="1" {}
+                                }
+                            }
+                        }
+                    }
+                    div.hills {}
+                    div.sparks {}
+                    div.steam {}
+                }
+            }
             div.floor {}
             div.shelf {}
-            div.chess {}
             img.desk src="/room/desk.png" alt="desk with a computer";
             div.mimikyu role="img" aria-label="Mimikyu" {
                 @for d in DIRS {
@@ -65,6 +100,9 @@ fn scene() -> Markup {
                     img data-f=(n) class=@if n == "down_still" { "on" } src=(format!("/room/{n}.png")) alt="";
                 } }
             }
+            // the way out: a notch in the bottom frame, walkable in room.js
+            div.door {}
+            div.framebottom {}
         }
     }
 }
@@ -81,14 +119,23 @@ pub fn render(output: Markup, focus_cmd: bool) -> String {
                 div.page {
                     header.header {
                         label #sigil for="room-toggle" aria-label="pears' sigil: open the room" {
-                            video width="270" muted autoplay loop playsinline {
-                                source src="/sigil.webm" type="video/webm";
+                            // 540x540 @30fps: twice the 270px display size for
+                            // retina, and nothing beyond that. The 1024x1024
+                            // 120fps original was 2.9 MB for a 1.9s loop.
+                            video width="270" height="270" muted autoplay loop playsinline {
+                                source src="/sigil-540-v2.webm" type="video/webm";
                             }
                         }
+                        // NOTE: Playfair is subset to ASCII letters, digits and
+                        // the punctuation below. A quote needing anything else
+                        // (an accent, a real em dash) needs the woff2 re-cut.
+                        // The italic is explicit: only the italic cut is
+                        // hosted, so an upright run would silently fall through
+                        // to Georgia.
                         p #quote {
                             i { "One day, you will be old enough to start reading fairytales again." }
                             br;
-                            span style="display:inline-block;padding-top:8px" { "- C.S. Lewis" }
+                            i style="display:inline-block;padding-top:8px" { "- C.S. Lewis" }
                         }
                     }
                     hr;
@@ -98,14 +145,18 @@ pub fn render(output: Markup, focus_cmd: bool) -> String {
                             span style="font-variant:small-caps" { "P-WOS" }
                             " (Pears' Web OS)"
                             br;
-                            "Commands: " b { "ls" } ", " b { "cat" } ", " b { "who" } ", " b { "gpg" } ", " b { "help" }
+                            "Commands: " b { "ls" } ", " b { "cat" } ", " b { "who" } ", " b { "gpg" } ", " b { "clear" } ", " b { "help" }
                         }
+                        (output)
+                        // The prompt sits BELOW the history, the way a terminal
+                        // scrolls. term.js submits it with fetch and appends the
+                        // reply here; without JS it is still a plain GET form.
                         form.prompt method="GET" action="/run" {
                             label for="cmd" { (PreEscaped("guest@pears:~ $&nbsp;")) }
                             input #cmd type="text" name="cmd" autocomplete="off"
                                   autofocus[focus_cmd] spellcheck="false";
+                            span.caret {}
                         }
-                        (output)
                     }
                 }
                 div #roomframe {
@@ -113,10 +164,11 @@ pub fn render(output: Markup, focus_cmd: bool) -> String {
                     div.roommodal {
                         label.room-x for="room-toggle" { "[x]" }
                         (scene())
-                        p.roomnote { "arrow keys to walk. mimikyu follows. esc closes." }
+                        p.roomnote { "arrow keys walk. mimikyu follows. door or esc to leave." }
                     }
                 }
                 script src="/room/room.js" defer {}
+                script src="/term.js" defer {}
             }
         }
     };
@@ -134,7 +186,7 @@ pub fn room() -> String {
                 div.page {
                     (scene())
                     p.roomnote {
-                        "arrow keys to walk. mimikyu follows."
+                        "arrow keys walk. mimikyu follows. the door leads out."
                         br;
                         a href="/" { "cd .." }
                     }

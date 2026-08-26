@@ -21,7 +21,11 @@ routes = [
   { pattern = "112358132134.xyz/decrypt", zone_name = "112358132134.xyz" },
   { pattern = "112358132134.xyz/journal", zone_name = "112358132134.xyz" },
   { pattern = "112358132134.xyz/style.css", zone_name = "112358132134.xyz" },
-  { pattern = "112358132134.xyz/sigil.webm", zone_name = "112358132134.xyz" },
+  { pattern = "112358132134.xyz/term.js", zone_name = "112358132134.xyz" },
+  { pattern = "112358132134.xyz/fonts/*", zone_name = "112358132134.xyz" },
+  # wildcard, not the exact filename: the sigil is immutable-cached, so a
+  # re-encode ships under a new name rather than replacing bytes in place.
+  { pattern = "112358132134.xyz/sigil*", zone_name = "112358132134.xyz" },
 ]
 
 [build]

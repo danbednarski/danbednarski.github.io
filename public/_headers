@@ -5,5 +5,10 @@
 /room/*
   Cache-Control: public, max-age=31536000, immutable
 
-/sigil.webm
+/sigil*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Same deal for the fonts: the filenames carry a -v1 suffix precisely so a
+# re-cut file gets a new name instead of fighting this header.
+/fonts/*
   Cache-Control: public, max-age=31536000, immutable

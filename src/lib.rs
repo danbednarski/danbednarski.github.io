@@ -17,7 +17,7 @@ fn link(url: &str, text: &str) -> Markup {
 const CANONICAL_HOST: &str = "112358132134.xyz";
 
 const FILES: &[(&str, &str)] = &[
-    ("README.md", "This site is pure HTML+CSS, no JavaScript.<br />Click the sigil above or run 'cd room' to look around my office.<br />Run 'who' to learn more about me.<br />Run 'ls' to see what else lives here."),
+    ("README.md", "This site works with JavaScript off: every command is a plain GET.<br />With it on, the prompt stops reloading the page and the room walks.<br />Click the sigil above or run 'cd room' to look around my office.<br />Run 'who' to learn more about me.<br />Run 'ls' to see what else lives here."),
     (".somefile.txt", "TODO: implement CTF in my own page here!"),
 ];
 
@@ -32,7 +32,7 @@ fn handle_command(raw: &str) -> (Markup, bool) {
     let arg = parts.get(1).copied();
 
     match cmd.as_deref() {
-        None | Some("") => (html! {}, false),
+        None | Some("") | Some("clear") => (html! {}, false),
         // instant=true -> renders in a plain .output div that wraps. (The
         // typewriter path splits on the literal "<br />", which maud's `br;`
         // does not emit, so it would collapse to one un-wrapping nowrap line.)
@@ -43,6 +43,7 @@ fn handle_command(raw: &str) -> (Markup, bool) {
                 b { "who" } " - about pears" br;
                 b { "cd <dir>" } " - enter a directory" br;
                 b { "gpg --decrypt <file>" } " - decrypt a file" br;
+                b { "clear" } " - clear the screen" br;
                 b { "help" } " - this message"
             },
             true,
@@ -118,15 +119,15 @@ fn handle_command(raw: &str) -> (Markup, bool) {
     }
 }
 
-/// script-src 'self' admits exactly one script, /room/room.js (the room game,
-/// now a modal on every page); inline script stays blocked. 'unsafe-inline'
-/// for styles is required by the inline `style=` attributes in the typewriter
-/// markup. frame-ancestors keeps the passphrase form out of an iframe;
-/// no-referrer keeps typed commands out of Google Fonts' logs.
+/// script-src 'self' admits exactly two scripts, /room/room.js (the room game)
+/// and /term.js (the prompt); inline script stays blocked. 'unsafe-inline' for
+/// styles is required by the inline `style=` attributes in the typewriter
+/// markup. Now that the fonts are self-hosted there is no third-party origin
+/// left in here at all - style-src and font-src are both plain 'self'.
+/// frame-ancestors keeps the passphrase form out of an iframe.
 const CSP: &str = "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; \
                    frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; \
-                   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; \
-                   font-src https://fonts.gstatic.com";
+                   style-src 'self' 'unsafe-inline'; font-src 'self'";
 
 fn html_response(body: String) -> Result<Response> {
     let mut resp = Response::from_html(body)?;

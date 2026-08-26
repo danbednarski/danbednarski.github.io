@@ -25,7 +25,7 @@ addEventListener('load', () => {
 
   // Everything measured from the live layout, so it must run while the room is
   // visible: a display:none modal has no rects. Hence start-on-first-open.
-  let px, py, mx, my, pw, ph, mw, mh, obstacles, floor;
+  let px, py, mx, my, pw, ph, mw, mh, obstacles, floor, door;
   let facing = 'down', stepT = 0, stepFrame = false, goal = null, started = false;
   const keys = {}, trail = [];
 
@@ -36,8 +36,23 @@ addEventListener('load', () => {
   const blocked = (x, y) => {
     const f = feet(x, y);
     if (f.x < 0 || f.x + f.w > room.clientWidth) return true;
-    if (f.y < floor.y || f.y + f.h > room.clientHeight) return true;
+    if (f.y < floor.y) return true;
+    // the doorway is the one gap in the bottom wall: past the floor's edge is
+    // only walkable with both feet inside the opening
+    if (f.y + f.h > room.clientHeight &&
+        !(f.x > door.x && f.x + f.w < door.x + door.w)) return true;
     return obstacles.some((o) => hits(f, o));
+  };
+
+  // walked all the way through the door: close the modal, or on the standalone
+  // /room page go back to the terminal. Reset first, so reopening does not drop
+  // you back on the threshold and straight out again.
+  const leave = () => {
+    px = door.x + (door.w - pw) / 2; py = room.clientHeight - ph - 40;
+    mx = px - 46; my = py + 22;
+    trail.length = 0; goal = null; facing = 'up';
+    for (const k in keys) keys[k] = false;
+    if (toggle) toggle.checked = false; else location.href = '/';
   };
 
   addEventListener('keydown', (e) => {
@@ -66,6 +81,7 @@ addEventListener('load', () => {
       if (px !== ox || py !== oy) trail.push([px, py]);
       stepT += dt;
       if (stepT >= STEP_EVERY) { stepT = 0; stepFrame = !stepFrame; }
+      if (py + ph > room.clientHeight + 10) leave();
     } else { stepFrame = false; }
 
     // mimikyu replays the player's path LAG frames behind, slightly faster so
@@ -97,14 +113,29 @@ addEventListener('load', () => {
     started = true;
     requestAnimationFrame(() => {   // one frame so the just-opened modal has layout
       const box = (el) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
-      obstacles = ['.desk', '.shelf', '.chess'].map((s) => box($(s)));
+      obstacles = ['.desk', '.shelf'].map((s) => box($(s)));
       floor = box($('.floor'));
+      door = box($('.door'));
       px = player.offsetLeft; py = player.offsetTop;
       mx = mimi.offsetLeft; my = mimi.offsetTop;
       pw = player.offsetWidth; ph = player.offsetHeight;
       mw = mimi.offsetWidth; mh = mimi.offsetHeight;
       last = performance.now();
       requestAnimationFrame(tick);
+
+      // The eruption is art, not layout: pick one of the three path sets in
+      // style.css so repeat visits differ, then flag the whole view .cooled
+      // once every one-shot animation in it has finished (the cloud and the
+      // walk cycle loop forever, so they are filtered out or nothing resolves).
+      const volcano = $('.volcano'), view = $('.window');
+      if (volcano && view) {
+        volcano.classList.add(['v1', 'v2', 'v3'][Math.floor(Math.random() * 3)]);
+        Promise.all(view.getAnimations({ subtree: true })
+          .filter((a) => a.effect.getComputedTiming().iterations !== Infinity)
+          .map((a) => a.finished))
+          .then(() => view.classList.add('cooled'))
+          .catch(() => {});
+      }
     });
   };
 
