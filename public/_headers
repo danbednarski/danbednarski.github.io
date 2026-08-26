@@ -2,6 +2,11 @@
 # so let browsers keep them without even revalidating. Without this the assets
 # default to max-age=0 must-revalidate and every sprite-frame <img> costs a
 # conditional request.
+#
+# The game script is deliberately NOT in here - it lives at /room.js, one level
+# up. It DOES change in place, and an immutable year-long cache pins an old
+# copy against fresh HTML with no way to revalidate out of it. Keep scripts out
+# of this prefix.
 /room/*
   Cache-Control: public, max-age=31536000, immutable
 

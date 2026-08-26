@@ -167,7 +167,7 @@ pub fn render(output: Markup, focus_cmd: bool) -> String {
                         p.roomnote { "arrow keys walk. mimikyu follows. door or esc to leave." }
                     }
                 }
-                script src="/room/room.js" defer {}
+                script src="/room.js" defer {}
                 script src="/term.js" defer {}
             }
         }
@@ -191,7 +191,7 @@ pub fn room() -> String {
                         a href="/" { "cd .." }
                     }
                 }
-                script src="/room/room.js" defer {}
+                script src="/room.js" defer {}
             }
         }
     };

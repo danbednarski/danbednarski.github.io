@@ -113,9 +113,12 @@ addEventListener('load', () => {
     started = true;
     requestAnimationFrame(() => {   // one frame so the just-opened modal has layout
       const box = (el) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
-      obstacles = ['.desk', '.shelf'].map((s) => box($(s)));
+      // filtered, not mapped blind: furniture comes and goes across redesigns,
+      // and a stale cached copy of this file looking for something the markup
+      // dropped must not throw the whole game away
+      obstacles = ['.desk', '.shelf'].map($).filter(Boolean).map(box);
       floor = box($('.floor'));
-      door = box($('.door'));
+      door = $('.door') ? box($('.door')) : { x: 0, y: 0, w: 0, h: 0 };
       px = player.offsetLeft; py = player.offsetTop;
       mx = mimi.offsetLeft; my = mimi.offsetTop;
       pw = player.offsetWidth; ph = player.offsetHeight;
