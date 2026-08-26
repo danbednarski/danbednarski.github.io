@@ -60,6 +60,14 @@ pub fn typewriter(raw: &str) -> Markup {
 /// and 3, which room.js picks between per load.
 fn scene() -> Markup {
     const DIRS: [&str; 4] = ["down", "up", "left", "right"];
+    const SHELF: [&[(u8, u8, &str, i8)]; 3] = [
+        &[(9, 27, "#a83a3a", 0), (6, 29, "#d9a441", 0), (11, 24, "#3f7d5a", 0), (7, 28, "#4a6ea8", 0),
+          (10, 26, "#8a5ba8", 0), (8, 29, "#b2703b", 0), (12, 23, "#6d4a7a", 0), (8, 28, "#37607f", 11)],
+        &[(7, 25, "#c25a3a", 0), (13, 28, "#2f6b53", 0), (6, 22, "#d9c47a", 0), (9, 27, "#7a3b52", 0),
+          (11, 25, "#4a6ea8", 0), (8, 29, "#a83a3a", 0), (10, 24, "#b2703b", 0), (9, 26, "#46527f", 9)],
+        &[(10, 26, "#3f7d5a", 0), (7, 28, "#d9a441", 0), (12, 24, "#8a5ba8", 0), (8, 27, "#a83a3a", 0),
+          (9, 27, "#37607f", 13)],
+    ];
     const FLOWS: [(&str, &str); 3] = [
         ("f1", "M59 8C62 17 56 23 60 32 65 43 62 51 66 58 67 60 66 61 67 62"),
         ("f2", "M56 8C51 15 54 22 48 29 43 37 42 45 38 52 36 57 35 60 34 62"),
@@ -87,7 +95,21 @@ fn scene() -> Markup {
                 }
             }
             div.floor {}
-            div.shelf {}
+            // Books, per shelf row: (width, height, colour, lean in degrees).
+            // Hand-authored because irregularity is the whole point - a loop
+            // over uniform spines is what the old gradient already did. The
+            // last book of each row leans into the empty space to its right,
+            // so leave a gap at the end of a row when you edit these.
+            div.shelf {
+                @for (i, row) in SHELF.iter().enumerate() {
+                    div.row {
+                        @if i == 2 { div.flat {} }
+                        @for (w, h, c, lean) in *row {
+                            div style=(format!("--w:{w}px;--h:{h}px;--c:{c};--lean:{lean}deg")) {}
+                        }
+                    }
+                }
+            }
             img.desk src="/room/desk.png" alt="desk with a computer";
             div.mimikyu role="img" aria-label="Mimikyu" {
                 @for d in DIRS {
