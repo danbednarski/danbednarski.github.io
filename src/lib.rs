@@ -134,6 +134,12 @@ fn html_response(body: String) -> Result<Response> {
     let headers = resp.headers_mut();
     headers.set("Content-Security-Policy", CSP)?;
     headers.set("Referrer-Policy", "no-referrer")?;
+    // Without this the pages carry no Cache-Control at all, so browsers apply
+    // heuristic freshness and can pair a stale page with the fresh /style.css
+    // and /room.js it is supposed to go with. no-cache still stores the page,
+    // it just always revalidates - and the worker is cheap to re-run.
+    // (handle_decrypt overwrites this with no-store, which is stricter.)
+    headers.set("Cache-Control", "no-cache")?;
     Ok(resp)
 }
 
