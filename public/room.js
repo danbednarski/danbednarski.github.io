@@ -15,7 +15,7 @@ addEventListener('load', () => {
   };
   const SPEED = 150;        // px/s
   const STEP_EVERY = 0.16;  // seconds per walk-cycle frame flip
-  const LAG = 14;           // moving frames mimikyu trails behind
+  const LAG = 44;           // moving frames mimikyu trails behind (~110px)
 
   const setFrame = (wrap, name) => {
     if (wrap._f === name) return;
