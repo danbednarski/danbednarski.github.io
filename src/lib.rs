@@ -77,7 +77,9 @@ fn handle_command(raw: &str) -> (Markup, bool) {
                     p { b { "web profiles" } }
                     ul { @for (u, t) in &profiles { li { (link(u, t)) } } }
                 },
-                false,
+                // instant: the typewriter types <br>-separated lines inside one
+                // nowrap span, and this output is <p>/<ul> blocks instead.
+                true,
             )
         }
         Some("gpg") => {

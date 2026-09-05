@@ -7,8 +7,10 @@ fn head(title: &str) -> Markup {
             meta name="viewport" content="width=device-width, initial-scale=1";
             title { (title) }
             meta name="description" content="pears' terminal. HTML+CSS first; two small scripts sweeten the prompt and the room.";
-            // inline so there is no /favicon.ico asset (and no route) to serve
-            link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14'>🌵</text></svg>";
+            // A frame of the sigil video. Not /favicon.ico: this path already
+            // matches the /sigil* route and its immutable rule in _headers, so
+            // it costs no new route and no new cache entry.
+            link rel="icon" href="/sigil-64-v2.png";
             // Both faces are self-hosted (see the @font-face block in style.css),
             // so there is no preconnect to a font CDN and no request chain
             // through it. Preloading skips the HTML -> style.css -> woff2 hop;
@@ -23,11 +25,19 @@ fn head(title: &str) -> Markup {
     }
 }
 
+/// Milliseconds per character. Must match the `12ms` in style.css's
+/// `.typewriter span` rule: this side only computes each line's start delay.
+const CHAR_MS: u32 = 12;
+
 pub fn typewriter(raw: &str) -> Markup {
-    let lines: Vec<&str> = raw.split("<br />").collect();
-    if lines.len() > 5 {
-        return html! { div.output { (PreEscaped(raw)) } };
-    }
+    // Both spellings, because both occur: maud's `br;` emits "<br>", while the
+    // FILES strings carry the literal "<br />". Splitting on only the latter
+    // collapsed every maud-built output into one nowrap span, which then wiped
+    // open as a single block instead of typing.
+    let lines: Vec<&str> = raw
+        .split("<br />")
+        .flat_map(|s| s.split("<br>"))
+        .collect();
     let mut delay = 0u32;
     html! {
         div.output.typewriter {
@@ -41,7 +51,7 @@ pub fn typewriter(raw: &str) -> Markup {
                     }).count().max(1)
                 };
                 span style=(format!("--c:{chars};--d:{delay}ms")) { (PreEscaped(line)) }
-                ({ delay += chars as u32 * 28 + 100; "" })
+                ({ delay += chars as u32 * CHAR_MS + 40; "" })
             }
         }
     }
@@ -218,4 +228,21 @@ pub fn room() -> String {
         }
     };
     page.into_string()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn types_line_by_line_for_both_br_spellings() {
+        // The regression this guards: maud emits "<br>", the FILES strings use
+        // "<br />". Splitting on one spelling only put the whole output in a
+        // single span, which wiped open as a block instead of typing.
+        let out = super::typewriter("aa<br>bbb<br />c").into_string();
+        assert_eq!(out.matches("<span").count(), 3, "{out}");
+        assert!(out.contains("--c:2;--d:0ms"), "{out}");
+        assert!(out.contains("--c:3;--d:64ms"), "{out}");   // 2*12 + 40
+        assert!(out.contains("--c:1;--d:140ms"), "{out}");  // + 3*12 + 40
+        // tags are not typed, only the text inside them
+        assert!(super::typewriter("<b>hi</b>").into_string().contains("--c:2"));
+    }
 }

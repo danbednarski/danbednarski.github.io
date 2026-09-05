@@ -49,8 +49,12 @@ hr { width: 100%; max-width: 500px; margin: 10px auto 40px auto; }
     overflow-wrap: anywhere;
     line-height: 1.5;
 }
-.typewriter span { display: block; overflow: hidden; white-space: nowrap; max-width: 0; animation: type calc(var(--c) * 28ms) steps(var(--c)) var(--d) forwards; }
-@keyframes type { to { max-width: 100%; } }
+/* One step per character: the width is counted in `ch`, which in a monospace
+   face is exactly one glyph. Animating max-width to 100% instead made each
+   step a fraction of the CONTAINER, so text came out in chunks of several
+   characters and the line read as a wipe. 12ms matches CHAR_MS in template.rs. */
+.typewriter span { display: block; overflow: hidden; white-space: nowrap; width: 0; max-width: 100%; animation: type calc(var(--c) * 12ms) steps(var(--c)) var(--d) forwards; }
+@keyframes type { to { width: calc(var(--c) * 1ch); } }
 .prompt { display: flex; align-items: center; margin-top: 0.5em; position: relative; }
 .prompt label { white-space: nowrap; flex-shrink: 0; }
 .prompt input { flex: 1; border: 0; outline: 0; font: inherit; color: inherit; background: transparent; }
@@ -309,7 +313,7 @@ body.js .prompt:focus-within .caret { display: block; animation: blink 1.06s ste
     .cloud, .sparks, .sparks::before, .sparks::after, .steam, .steam::before,
     .mimikyu.moving, .typewriter span, .caret,
     .lavaflow .trail, .lavaflow .toe, .lavaflow .twinkle { animation: none; }
-    .typewriter span { max-width: 100%; }
+    .typewriter span { width: auto; }
     .lavaflow { filter: none; }
     .lavaflow .trail { stroke-dashoffset: 0; stroke: #45261d; }
     .lavaflow .toe { opacity: 1; offset-distance: 100%; transform: scale(2.2, 1.2); fill: #35211a; }
