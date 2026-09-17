@@ -21,9 +21,8 @@ const FILES: &[(&str, &str)] = &[
     (".somefile.txt", "TODO: implement CTF in my own page here!"),
 ];
 
-/// Sibling sites on the same zone, served by a different worker. Listed as
-/// directories so `ls` and `cd` keep them reachable now that the terminal
-/// owns `/`.
+/// Sibling sites on the same zone, served by a different worker. `ls` no longer
+/// prints them, but `cd` still takes you there.
 const DIRS: &[(&str, &str)] = &[("books", "/books/"), ("stream", "/stream/"), ("room", "/room")];
 
 fn handle_command(raw: &str) -> (Markup, bool) {
@@ -53,29 +52,14 @@ fn handle_command(raw: &str) -> (Markup, bool) {
                 @for (n, _) in FILES.iter().filter(|(n, _)| !n.starts_with('.')) {
                     "-rw-rw-r-- " (n) br;
                 }
-                "-rw-r--r-- " (JOURNAL_FILE)
-                @for (n, href) in DIRS {
-                    br;
-                    "drwxr-xr-x " a href=(href) { (n) "/" }
-                }
             },
             false,
         ),
         Some("who") => {
-            let profiles = [
-                ("https://lichess.org/@/pricklypears", "Lichess"),
-                ("https://forums.pokemmo.com/index.php?/profile/568070-pears/", "PokeMMO"),
-                ("https://bookwyrm.social/user/pricklypears", "BookWyrm"),
-                ("https://news.ycombinator.com/user?id=sdsd", "Hacker News"),
-                ("https://infosec.exchange/@pricklypear", "Fediverse"),
-                ("https://narski.neocities.org/", "Neocities"),
-            ];
             (
                 html! {
                     "I'm pears, aka pricklypears."
                     p { "Sabreur, " (link("https://seisvelas.github.io/portfolio/", "ex-dev")) ", Walmart Plus subscriber." }
-                    p { b { "web profiles" } }
-                    ul { @for (u, t) in &profiles { li { (link(u, t)) } } }
                 },
                 // instant: the typewriter types <br>-separated lines inside one
                 // nowrap span, and this output is <p>/<ul> blocks instead.
