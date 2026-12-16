@@ -1,7 +1,7 @@
 # pricklypears
 
-Personal site running on Cloudflare Workers. Pure HTML+CSS, no JavaScript
-(enforced via CSP `script-src 'none'`).
+Personal site running on Cloudflare Workers. Works with JavaScript off; two
+small scripts (`term.js`, `room.js`) improve the prompt and run the room.
 
 Live at **https://112358132134.xyz/** -- it is the homepage of that zone. The
 sibling paths `/books/` and `/stream/` are served by a *different* worker

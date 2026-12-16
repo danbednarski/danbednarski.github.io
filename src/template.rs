@@ -6,7 +6,7 @@ fn head(title: &str) -> Markup {
             meta charset="utf-8";
             meta name="viewport" content="width=device-width, initial-scale=1";
             title { (title) }
-            meta name="description" content="pears' terminal. HTML+CSS first; two small scripts sweeten the prompt and the room.";
+            meta name="description" content="pears: sabreur, ex-dev, and maker of an interactive Kaqchikel Maya textbook. A small terminal with a room behind it.";
             // A frame of the sigil video. Not /favicon.ico: this path already
             // matches the /sigil* route and its immutable rule in _headers, so
             // it costs no new route and no new cache entry.
@@ -24,6 +24,12 @@ fn head(title: &str) -> Markup {
         }
     }
 }
+
+/// Command names in the welcome line, and what clicking each one runs.
+const COMMANDS: [(&str, &str); 7] = [
+    ("who", "who"), ("ls", "ls"), ("cat", "cat README.md"), ("cd room", "cd room"),
+    ("gpg", "gpg --decrypt journal.enc"), ("clear", "clear"), ("help", "help"),
+];
 
 /// Milliseconds per character. Must match the `12ms` in style.css's
 /// `.typewriter span` rule: this side only computes each line's start delay.
@@ -110,7 +116,9 @@ fn scene() -> Markup {
             // over uniform spines is what the old gradient already did. The
             // last book of each row leans into the empty space to its right,
             // so leave a gap at the end of a row when you edit these.
-            div.shelf {
+            // The shelf and the desk are plain links, so they work by click, by
+            // tap and without JS; room.js adds "walk up and press enter".
+            a.shelf href="/books/" data-hint="the bookshelf: enter to read" aria-label="bookshelf: my books" {
                 @for (i, row) in SHELF.iter().enumerate() {
                     div.row {
                         @if i == 2 { div.flat {} }
@@ -120,7 +128,9 @@ fn scene() -> Markup {
                     }
                 }
             }
-            img.desk src="/room/desk.png" alt="desk with a computer";
+            a.desk href="/blog/" data-hint="the computer: enter for the blog" {
+                img src="/room/desk.png" alt="desk with a computer: my blog";
+            }
             div.mimikyu role="img" aria-label="Mimikyu" {
                 @for d in DIRS {
                     img data-f=(d) class=@if d == "down" { "on" } src=(format!("/room/companion_{d}.png")) alt="";
@@ -158,6 +168,7 @@ pub fn render(output: Markup, focus_cmd: bool) -> String {
                                 source src="/sigil-540-v2.webm" type="video/webm";
                             }
                         }
+                        label.enter for="room-toggle" aria-hidden="true" { "[enter the room]" }
                         // NOTE: Playfair is subset to ASCII letters, digits and
                         // the punctuation below. A quote needing anything else
                         // (an accent, a real em dash) needs the woff2 re-cut.
@@ -177,7 +188,13 @@ pub fn render(output: Markup, focus_cmd: bool) -> String {
                             span style="font-variant:small-caps" { "P-WOS" }
                             " (Pears' Web OS)"
                             br;
-                            "Commands: " b { "ls" } ", " b { "cat" } ", " b { "who" } ", " b { "gpg" } ", " b { "clear" } ", " b { "help" }
+                            // links, so nobody has to type to look around;
+                            // term.js runs them in place
+                            "Commands: "
+                            @for (i, (name, cmd)) in COMMANDS.iter().enumerate() {
+                                @if i > 0 { ", " }
+                                a.cmd href=(format!("/run?cmd={}", cmd.replace(' ', "+"))) data-cmd=(cmd) { (name) }
+                            }
                         }
                         (output)
                         // The prompt sits BELOW the history, the way a terminal
@@ -196,7 +213,7 @@ pub fn render(output: Markup, focus_cmd: bool) -> String {
                     div.roommodal {
                         label.room-x for="room-toggle" { "[x]" }
                         (scene())
-                        p.roomnote { "arrow keys walk. mimikyu follows. door or esc to leave." }
+                        p.roomnote { span.hint { "arrow keys or tap to walk. door or esc to leave." } }
                     }
                 }
                 script src="/room.js" defer {}
@@ -218,7 +235,7 @@ pub fn room() -> String {
                 div.page {
                     (scene())
                     p.roomnote {
-                        "arrow keys walk. mimikyu follows. the door leads out."
+                        span.hint { "arrow keys or tap to walk. the door leads out." }
                         br;
                         a href="/" { "cd .." }
                     }

@@ -17,13 +17,31 @@ fn link(url: &str, text: &str) -> Markup {
 const CANONICAL_HOST: &str = "112358132134.xyz";
 
 const FILES: &[(&str, &str)] = &[
-    ("README.md", "This site works with JavaScript off: every command is a plain GET.<br />With it on, the prompt stops reloading the page and the room walks.<br />Click the sigil above or run 'cd room' to look around my office.<br />Run 'who' to learn more about me.<br />Run 'ls' to see what else lives here."),
+    ("README.md", "Everything here works with JavaScript off: each command is a plain GET.<br />With it on, the prompt answers in place and you can walk around the room.<br />Click the sigil above or run 'cd room' to look around my office.<br />Run 'who' to learn more about me."),
     (".somefile.txt", "TODO: implement CTF in my own page here!"),
 ];
 
 /// Sibling sites on the same zone, served by a different worker. `ls` no longer
 /// prints them, but `cd` still takes you there.
-const DIRS: &[(&str, &str)] = &[("books", "/books/"), ("stream", "/stream/"), ("room", "/room")];
+const DIRS: &[(&str, &str)] = &[("blog", "/blog/"), ("books", "/books/"), ("stream", "/stream/"), ("room", "/room")];
+
+/// The `who` output. Also shown on a bare "/", so a visitor who never types a
+/// command still finds out whose site this is.
+fn who() -> Markup {
+    html! {
+        p { "I'm pears, aka pricklypears. Sabreur, ex-dev, Walmart Plus subscriber." }
+        p {
+            "I used to write software and "
+            (link("https://seisvelas.github.io/portfolio/", "find the holes in it"))
+            ": bug bounties from GitHub and Atlassian, a patch in Tor. Now I sell it."
+        }
+        p {
+            "Off the clock I'm deep in Kaqchikel, a Mayan language of Guatemala. I made "
+            a href="/books/mayan/" { "an interactive textbook" }
+            " for it, and I keep " a href="/blog/" { "a blog" } "."
+        }
+    }
+}
 
 fn handle_command(raw: &str) -> (Markup, bool) {
     let parts: Vec<&str> = raw.trim().split_whitespace().collect();
@@ -37,13 +55,13 @@ fn handle_command(raw: &str) -> (Markup, bool) {
         // does not emit, so it would collapse to one un-wrapping nowrap line.)
         Some("help") => (
             html! {
-                b { "ls" } " - list files" br;
-                b { "cat <file>" } " - print a file" br;
-                b { "who" } " - about pears" br;
-                b { "cd <dir>" } " - enter a directory" br;
-                b { "gpg --decrypt <file>" } " - decrypt a file" br;
-                b { "clear" } " - clear the screen" br;
-                b { "help" } " - this message"
+                div.help {
+                    @for (c, d) in [
+                        ("ls", "list files"), ("cat <file>", "print a file"), ("who", "about pears"),
+                        ("cd <dir>", "enter a directory"), ("gpg --decrypt <file>", "decrypt a file"),
+                        ("clear", "clear the screen"), ("help", "this message"),
+                    ] { b { (c) } span { (d) } }
+                }
             },
             true,
         ),
@@ -55,17 +73,9 @@ fn handle_command(raw: &str) -> (Markup, bool) {
             },
             false,
         ),
-        Some("who") => {
-            (
-                html! {
-                    "I'm pears, aka pricklypears."
-                    p { "Sabreur, " (link("https://seisvelas.github.io/portfolio/", "ex-dev")) ", Walmart Plus subscriber." }
-                },
-                // instant: the typewriter types <br>-separated lines inside one
-                // nowrap span, and this output is <p>/<ul> blocks instead.
-                true,
-            )
-        }
+        // instant: the typewriter types <br>-separated lines inside one nowrap
+        // span, and this output is <p> blocks instead.
+        Some("who") => (who(), true),
         Some("gpg") => {
             let sub = arg.unwrap_or("");
             let file = parts.get(2).copied().unwrap_or(JOURNAL_FILE);
@@ -231,7 +241,13 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     if path == "/" || path == "/run" {
         let cmd = url.query_pairs().find(|(k, _)| k == "cmd");
         return match cmd {
-            None => html_response(template::render(html! {}, true)),
+            None => html_response(template::render(
+                html! {
+                    div.echo { "guest@pears:~ $ who" }
+                    div.output { (who()) }
+                },
+                true,
+            )),
             Some((_, cmd)) => {
                 // `cat journal.enc` prints the real stored ciphertext (base64 of
                 // salt + nonce + AES-256-GCM ciphertext). Needs async KV access.

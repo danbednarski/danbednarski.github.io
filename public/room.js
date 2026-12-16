@@ -15,7 +15,16 @@ addEventListener('load', () => {
   };
   const SPEED = 150;        // px/s
   const STEP_EVERY = 0.16;  // seconds per walk-cycle frame flip
-  const LAG = 44;           // moving frames mimikyu trails behind (~110px)
+  const GAP = 52;           // px of path between mimikyu and the player: side by
+                            // side the sprites just touch. Distance, not frames,
+                            // so it is the same at 60Hz and 120Hz.
+  // Path length with vertical steps counted short: the sprites are taller than
+  // wide, so a one-step gap is longer up and down (~72px) or she stands on your
+  // head walking down.
+  const len = (x, y) => Math.hypot(x, y * 0.72);
+  // Which way a move faces. Ties go sideways, as for the player (the arrow
+  // loop below ends on left/right), so diagonals do not flicker.
+  const dir = (x, y) => Math.abs(x) * 1.1 >= Math.abs(y) ? (x < 0 ? 'left' : 'right') : (y < 0 ? 'up' : 'down');
 
   const setFrame = (wrap, name) => {
     if (wrap._f === name) return;
@@ -25,9 +34,31 @@ addEventListener('load', () => {
 
   // Everything measured from the live layout, so it must run while the room is
   // visible: a display:none modal has no rects. Hence start-on-first-open.
-  let px, py, mx, my, pw, ph, mw, mh, obstacles, floor, door;
-  let facing = 'down', stepT = 0, stepFrame = false, goal = null, started = false;
-  const keys = {}, trail = [];
+  let px, py, mx, my, pw, ph, mw, mh, obstacles, spots, floor, door;
+  let facing = 'down', stepT = 0, stepFrame = false, started = false;
+  let target = null;        // where a tap or click asked to walk to, in feet coords
+  let spot = null;          // the piece of furniture within reach, if any
+  const keys = {};
+  let trail = [];           // the player's recent path (centre x, baseline y), oldest first
+  const hint = $('.roomnote .hint'), hintText = hint && hint.textContent;
+
+  // The point GAP px back along the path; anything older is dropped. Null while
+  // the path is still shorter than that, and she waits.
+  const follow = () => {
+    let left = GAP;
+    for (let i = trail.length - 1; i > 0; i--) {
+      const [bx, by] = trail[i], [ax, ay] = trail[i - 1];
+      const seg = len(bx - ax, by - ay);
+      if (seg >= left) {
+        trail = trail.slice(i - 1);
+        const t = left / seg;
+        return [bx + (ax - bx) * t, by + (ay - by) * t];
+      }
+      left -= seg;
+    }
+    return null;
+  };
+  const seedTrail = () => { trail = [[mx + mw / 2, my + mh], [px + pw / 2, py + ph]]; };
 
   // collide with the feet, not the whole sprite, so heads overlap furniture
   // the way they do in top-down RPGs
@@ -49,8 +80,8 @@ addEventListener('load', () => {
   // you back on the threshold and straight out again.
   const leave = () => {
     px = door.x + (door.w - pw) / 2; py = room.clientHeight - ph - 40;
-    mx = px - 46; my = py + 22;
-    trail.length = 0; goal = null; facing = 'up';
+    mx = px + pw / 2 - GAP - mw / 2; my = py + ph - mh;
+    seedTrail(); target = null; facing = 'up'; setFrame(mimi, 'up');
     for (const k in keys) keys[k] = false;
     if (toggle) toggle.checked = false; else location.href = '/';
   };
@@ -58,9 +89,31 @@ addEventListener('load', () => {
   addEventListener('keydown', (e) => {
     if (toggle && e.key === 'Escape') { toggle.checked = false; return; }
     if (toggle && !toggle.checked) return;   // room closed: leave the keys to the terminal
-    if (DIRS[e.key]) { keys[e.key] = true; e.preventDefault(); }
+    if (DIRS[e.key]) { keys[e.key] = true; target = null; e.preventDefault(); }
+    // a focused link handles its own enter
+    if (e.key === 'Enter' && !e.target.closest('a')) {
+      e.preventDefault();   // or the prompt behind the modal submits
+      if (spot) location.href = spot.href;
+    }
   });
   addEventListener('keyup', (e) => { if (DIRS[e.key]) keys[e.key] = false; });
+
+  // Tap or click to walk; drag to steer. The rect ratio undoes the CSS zoom on
+  // small screens.
+  const aim = (e) => {
+    const r = room.getBoundingClientRect(), k = room.offsetWidth / r.width;
+    let x = (e.clientX - r.left) * k - room.clientLeft, y = (e.clientY - r.top) * k - room.clientTop;
+    // aiming at the doorway means going through it
+    if (y > room.clientHeight - 24 && x > door.x && x < door.x + door.w) {
+      x = door.x + door.w / 2; y = room.clientHeight + 40;
+    }
+    target = [x, y];
+  };
+  room.addEventListener('pointerdown', (e) => {
+    if (!door || e.target.closest('a')) return;
+    aim(e); room.setPointerCapture(e.pointerId);
+  });
+  room.addEventListener('pointermove', (e) => { if (door && room.hasPointerCapture(e.pointerId)) aim(e); });
 
   let last;
   function tick(now) {
@@ -70,6 +123,19 @@ addEventListener('load', () => {
     let dx = 0, dy = 0;
     for (const k in DIRS) if (keys[k]) { dx += DIRS[k][0]; dy += DIRS[k][1]; facing = DIRS[k][2]; }
     if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
+    if (target) {
+      const tx = target[0] - (px + pw / 2);
+      let ty = target[1] - (py + ph * 0.85);
+      // heading out: line up with the doorway before stepping into it, or the
+      // feet catch on the frame
+      if (target[1] > room.clientHeight && Math.abs(tx) > 4) ty = Math.min(ty, room.clientHeight - 8 - (py + ph));
+      const d = Math.hypot(tx, ty);
+      if (d < 4) target = null;
+      else {
+        dx = tx / d; dy = ty / d;
+        facing = dir(dx, dy);
+      }
+    }
     const moving = !!(dx || dy);
     if (moving) {
       const step = SPEED * dt, ox = px, oy = py;
@@ -78,29 +144,41 @@ addEventListener('load', () => {
       if (dy && !blocked(px, py + dy * step)) py += dy * step;
       // only record actual movement: pushing against a wall must not fill the
       // trail with duplicates, or mimikyu walks up inside the player
-      if (px !== ox || py !== oy) trail.push([px, py]);
+      if (px !== ox || py !== oy) trail.push([px + pw / 2, py + ph]);
+      // walked back into her: she stays put and lets you pass, rather than
+      // walking through you to where you just were. The path restarts at her.
+      const vx = mx + mw / 2 - (px + pw / 2), vy = my + mh - (py + ph);
+      if (vx * (px - ox) + vy * (py - oy) > 0 && len(vx, vy) < GAP) trail = [[mx + mw / 2, my + mh]];
+      // walked into something: stop. Losing over half the step counts, so a tap
+      // past a wall does not slide along it forever. Relative to the step, not
+      // a pixel count: on a fast display or a hitchy frame steps are tiny.
+      if (Math.hypot(px - ox, py - oy) < step / 2) target = null;
       stepT += dt;
       if (stepT >= STEP_EVERY) { stepT = 0; stepFrame = !stepFrame; }
       if (py + ph > room.clientHeight + 10) leave();
     } else { stepFrame = false; }
 
-    // mimikyu replays the player's path LAG frames behind, slightly faster so
-    // she never falls behind for good. No collision for her: ghost type.
-    if (!goal && trail.length > LAG) {
-      const [tx, ty] = trail.shift();
-      goal = [tx + pw / 2 - mw / 2, ty + ph - mh];  // same centerline and baseline
+    // mimikyu walks the player's own path, GAP px behind. No collision for her:
+    // ghost type.
+    const at = follow();
+    let trotting = false;
+    if (at) {
+      const nx = at[0] - mw / 2, ny = at[1] - mh, gx = nx - mx, gy = ny - my;
+      trotting = Math.hypot(gx, gy) > 0.1;
+      if (trotting) setFrame(mimi, dir(gx, gy));
+      mx = nx; my = ny;
+    } else setFrame(mimi, dir(px + pw / 2 - mx - mw / 2, py + ph - my - mh));   // waiting: watch the player
+    mimi.classList.toggle('moving', trotting);
+    // whoever stands lower on the screen is in front
+    const mimiFront = my + mh > py + ph;
+    mimi.style.zIndex = mimiFront ? 1 : 0; player.style.zIndex = mimiFront ? 0 : 1;
+
+    const f = feet(px, py);
+    const near = spots.find(({ box: o }) => hits(f, { x: o.x - 12, y: o.y - 12, w: o.w + 24, h: o.h + 36 }));
+    if ((near && near.el) !== spot) {
+      spot = near ? near.el : null;
+      if (hint) hint.textContent = spot ? spot.dataset.hint : hintText;
     }
-    if (goal) {
-      const gx = goal[0] - mx, gy = goal[1] - my;
-      const dist = Math.hypot(gx, gy);
-      const mstep = SPEED * 1.25 * dt;
-      if (dist > 0.5) {
-        setFrame(mimi, Math.abs(gx) > Math.abs(gy) ? (gx < 0 ? 'left' : 'right') : (gy < 0 ? 'up' : 'down'));
-      }
-      if (dist <= mstep) { [mx, my] = goal; goal = null; }
-      else { mx += (gx / dist) * mstep; my += (gy / dist) * mstep; }
-    }
-    mimi.classList.toggle('moving', !!goal);
 
     setFrame(player, `${facing}_${moving && stepFrame ? 'step' : 'still'}`);
     player.style.left = px + 'px'; player.style.top = py + 'px';
@@ -116,13 +194,15 @@ addEventListener('load', () => {
       // filtered, not mapped blind: furniture comes and goes across redesigns,
       // and a stale cached copy of this file looking for something the markup
       // dropped must not throw the whole game away
-      obstacles = ['.desk', '.shelf'].map($).filter(Boolean).map(box);
+      spots = ['.desk', '.shelf'].map($).filter(Boolean).map((el) => ({ el, box: box(el) }));
+      obstacles = spots.map((s) => s.box);
       floor = box($('.floor'));
       door = $('.door') ? box($('.door')) : { x: 0, y: 0, w: 0, h: 0 };
       px = player.offsetLeft; py = player.offsetTop;
       mx = mimi.offsetLeft; my = mimi.offsetTop;
       pw = player.offsetWidth; ph = player.offsetHeight;
       mw = mimi.offsetWidth; mh = mimi.offsetHeight;
+      seedTrail();
       last = performance.now();
       requestAnimationFrame(tick);
 

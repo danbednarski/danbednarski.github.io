@@ -27,21 +27,39 @@
    Menlo/Consolas/DejaVu land within 0.4% of it, so the swap does not reflow.
    ui-monospace (SF Mono) is ~22% narrower and would jump, hence its absence. */
 html, body { height: 100%; background: #fff; font-family: 'JetBrains Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace; font-size: 16px; color: #4a4a49; }
-a { color: #000; text-decoration: underline dashed 2px; text-underline-offset: 4px; }
+/* the one accent is the sigil's own dark red */
+a { color: #8a0f14; text-decoration: underline dashed 1.5px; text-underline-offset: 4px; }
+
+a:hover { text-decoration-style: solid; }
+a:focus-visible, #room-toggle:focus-visible ~ .page .enter { outline: 2px solid #8a0f14; outline-offset: 3px; }
 
 /* site */
-.page { text-align: center; margin-bottom: 20px; }
+.page { text-align: center; padding: 0 16px 20px; }
+.page > .room { margin-top: 32px; }
 .header { display: flex; flex-direction: column; align-items: center; margin-bottom: 20px; }
 #sigil { display: block; overflow: hidden; height: 260px; cursor: pointer; }
 #sigil video { margin-bottom: -10px; pointer-events: none; }
-#quote { font: 16px/1.6 'Playfair', Georgia, serif; color: #333; }
-hr { width: 100%; max-width: 500px; margin: 10px auto 40px auto; }
+#sigil:hover video { filter: drop-shadow(0 0 12px rgba(138, 15, 20, .3)); }
+/* the sigil's caption, so nobody has to guess that it is a door. Brackets to
+   match the room's own [x]. */
+.enter { margin: -6px 0 22px; font-size: 13px; color: #8a0f14; cursor: pointer; }
+.enter:hover, .header:has(#sigil:hover) .enter { text-decoration: underline; text-underline-offset: 4px; }
+#quote { font: 18px/1.5 'Playfair', Georgia, serif; color: #333; max-width: 34em; }
+hr { width: 100%; max-width: 560px; margin: 12px auto 28px; border: 0; border-top: 1px solid #c9bcbc; }
 
 /* terminal */
-#terminal { overflow-y: auto; max-height: 400px; max-width: 500px; margin: 0 auto; text-align: left; }
-.welcome { margin-bottom: 1em; }
+/* No inner scroll box: the page itself scrolls, like a terminal window, and
+   term.js keeps the prompt in view. */
+#terminal { max-width: 560px; margin: 0 auto; text-align: left; line-height: 1.6; }
+.welcome { margin-bottom: 1.25em; }
+.cmd { font-weight: 700; }
 .output { margin-top: 0.25em; line-height: 1.6; }
-.echo { margin-top: 0.75em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.output p + p { margin-top: 0.6em; }
+.echo { margin-top: 1em; color: #1a1a1a; white-space: pre-wrap; overflow-wrap: anywhere; }
+.help { display: grid; grid-template-columns: max-content 1fr; column-gap: 2ch; }
+@media (max-width: 500px) { .help { grid-template-columns: 1fr; } .help span { padding-left: 2ch; } }
+/* the passphrase prompt that gpg prints sits tight under its command */
+.output .prompt { margin-top: 0; }
 .journal { font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cipher {
     font-family: inherit;
@@ -55,14 +73,14 @@ hr { width: 100%; max-width: 500px; margin: 10px auto 40px auto; }
    characters and the line read as a wipe. 12ms matches CHAR_MS in template.rs. */
 .typewriter span { display: block; overflow: hidden; white-space: nowrap; width: 0; max-width: 100%; animation: type calc(var(--c) * 12ms) steps(var(--c)) var(--d) forwards; }
 @keyframes type { to { width: calc(var(--c) * 1ch); } }
-.prompt { display: flex; align-items: center; margin-top: 0.5em; position: relative; }
+.prompt { display: flex; align-items: center; margin-top: 1em; position: relative; }
 .prompt label { white-space: nowrap; flex-shrink: 0; }
-.prompt input { flex: 1; border: 0; outline: 0; font: inherit; color: inherit; background: transparent; }
+.prompt input { flex: 1; min-width: 0; border: 0; outline: 0; font: inherit; color: inherit; background: transparent; }
 /* No-JS keeps the native caret as the focus indicator. term.js hides it and
    draws the block caret below instead; the prompt label brightening on focus is
    the indicator that survives either way. */
-.prompt:focus-within label { color: #000; }
-body.js .prompt input { caret-color: transparent; }
+.prompt:focus-within label { color: #8a0f14; }
+body.js #cmd { caret-color: transparent; }
 .caret {
     position: absolute; top: 0; width: 9px; height: 1.25em;
     background: #4a4a49; pointer-events: none; display: none;
@@ -92,6 +110,7 @@ body.js .prompt:focus-within .caret { display: block; animation: blink 1.06s ste
     border: 6px solid #2b2b2b;
     border-bottom: 0;
     overflow: hidden;
+    touch-action: none; user-select: none;   /* drags steer, not scroll */
     background: #caa77d;
 }
 .room img { position: absolute; image-rendering: pixelated; }
@@ -260,7 +279,8 @@ body.js .prompt:focus-within .caret { display: block; animation: blink 1.06s ste
     animation: drift 46s linear infinite;
 }
 @keyframes drift { from { transform: translateX(-46px); } to { transform: translateX(150px); } }
-.desk { left: 121px; top: 92px; width: 92px; }
+.desk { position: absolute; left: 121px; top: 92px; width: 92px; }
+.room .desk img { position: static; display: block; width: 100%; }
 /* bookshelf, seen front-on against the back wall. The books are real elements
    laid out by the template, not a repeating gradient: a gradient gives every
    spine the same width and the same height, which reads as a colour barcode
@@ -297,15 +317,29 @@ body.js .prompt:focus-within .caret { display: block; animation: blink 1.06s ste
    flips never touch the network. Bottom-anchored contain because the frames
    have different natural sizes and the feet are the collision anchor. */
 .player { position: absolute; left: 146px; top: 212px; width: 74px; height: 84px; }
-.mimikyu { position: absolute; left: 96px; top: 240px; width: 62px; height: 64px; }
+/* starts 52px (GAP in room.js) to the player's left, on the same baseline */
+.mimikyu { position: absolute; left: 100px; top: 232px; width: 62px; height: 64px; }
 .player img, .mimikyu img { display: none; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
 .player img.on, .mimikyu img.on { display: block; }
+/* a soft ground shadow under each, as overworld sprites have, so they stand
+   on the floor instead of floating over it. Bottom offsets match where each
+   sprite's feet sit inside its box; isolate keeps it above the floor. */
+.player, .mimikyu { isolation: isolate; }
+.player::before, .mimikyu::before {
+    content: ""; position: absolute; z-index: -1; left: 26%; right: 26%; bottom: 9px; height: 8px;
+    border-radius: 50%; background: rgba(60, 40, 20, .28);
+}
+.mimikyu::before { left: 22%; right: 22%; bottom: 3px; }
 .mimikyu.moving { animation: mimibob .36s steps(2, jump-none) infinite; }
 @keyframes mimibob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
 .roomnote { width: 440px; max-width: 100%; margin: 14px auto 8px; font-size: 13px; color: #777; line-height: 1.8; }
 /* the room is a fixed pixel stage; shrink the whole thing on narrow screens
-   rather than reflowing it */
-@media (max-width: 500px) { .room, .roommodal { zoom: 0.68; } }
+   rather than reflowing it. Once: zoom compounds, so the room inside the modal
+   must not be zoomed again. */
+@media (max-width: 500px) {
+    .page > .room, .roommodal { zoom: 0.68; }
+    .roommodal .roomnote { font-size: 18px; }   /* ~12px once zoomed */
+}
 
 /* Reduced motion: nothing loops, nothing types, and the eruption is shown as
    already dried rather than replayed. */

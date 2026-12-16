@@ -14,11 +14,15 @@ addEventListener('load', () => {
   const input = form.querySelector('input[name=cmd]');
   const caret = form.querySelector('.caret');
   document.body.classList.add('js');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const v = document.querySelector('#sigil video');
+    if (v) { v.removeAttribute('autoplay'); v.pause(); }
+  }
 
   const hist = [];
   let hi = 0;
 
-  const scroll = () => { term.scrollTop = term.scrollHeight; };
+  const scroll = () => form.scrollIntoView({ block: 'nearest' });
 
   // one measurement is enough: the prompt is monospace, so the caret sits at
   // (label width + column * advance) and never needs re-measuring per keystroke
@@ -37,6 +41,9 @@ addEventListener('load', () => {
     caret.style.width = Math.max(2, Math.round(chW)) + 'px';
   };
   for (const ev of ['input', 'keyup', 'click', 'focus']) input.addEventListener(ev, place);
+  // autofocus scrolls a phone straight past the sigil to the prompt; a bare
+  // visit should open at the top
+  if (!location.search) scrollTo(0, 0);
   place();
 
   const echo = (text) => {
@@ -53,9 +60,14 @@ addEventListener('load', () => {
     // only sane thing left is to actually go there
     if (res.redirected) { location.href = res.url; return; }
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-    for (const el of doc.querySelectorAll('#terminal .output')) term.insertBefore(el, form);
+    let pass = null;
+    for (const el of doc.querySelectorAll('#terminal .output')) {
+      term.insertBefore(el, form);
+      pass = pass || el.querySelector('input[type=password]');
+    }
     scroll();
-    input.focus();
+    // gpg --decrypt just printed a passphrase field: that is where typing goes
+    (pass || input).focus();
     place();
   };
 
@@ -82,6 +94,15 @@ addEventListener('load', () => {
       return;
     }
     run('/run?cmd=' + encodeURIComponent(cmd));
+  });
+
+  // the command names in the welcome line run as if typed
+  term.addEventListener('click', (e) => {
+    const a = e.target.closest('a.cmd');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    input.value = a.dataset.cmd;
+    form.requestSubmit();
   });
 
   input.addEventListener('keydown', (e) => {
