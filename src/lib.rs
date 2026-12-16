@@ -25,8 +25,7 @@ const FILES: &[(&str, &str)] = &[
 /// prints them, but `cd` still takes you there.
 const DIRS: &[(&str, &str)] = &[("blog", "/blog/"), ("books", "/books/"), ("stream", "/stream/"), ("room", "/room")];
 
-/// The `who` output. Also shown on a bare "/", so a visitor who never types a
-/// command still finds out whose site this is.
+/// The `who` output.
 fn who() -> Markup {
     html! {
         p { "I'm pears, aka pricklypears. Sabreur, ex-dev, Walmart Plus subscriber." }
@@ -241,13 +240,7 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     if path == "/" || path == "/run" {
         let cmd = url.query_pairs().find(|(k, _)| k == "cmd");
         return match cmd {
-            None => html_response(template::render(
-                html! {
-                    div.echo { "guest@pears:~ $ who" }
-                    div.output { (who()) }
-                },
-                true,
-            )),
+            None => html_response(template::render(html! {}, true)),
             Some((_, cmd)) => {
                 // `cat journal.enc` prints the real stored ciphertext (base64 of
                 // salt + nonce + AES-256-GCM ciphertext). Needs async KV access.
